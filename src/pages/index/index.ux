@@ -1,155 +1,346 @@
 <template>
   <div class="container">
-    <text class="title">{{sansDialogue}}</text>
-    <div class="arena">
-      <div class="beam" for="{{blasters}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; height: {{$item.h}}px; background-color: {{$item.color}};"></div>
-      <div class="bone" for="{{bones}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; height: {{$item.h}}px; background-color: {{$item.color}};"></div>
-      <div class="heart" style="left: {{heartX}}px; top: {{heartY}}px; background-color: {{isBlueSoul ? '#0088ff' : '#ff0000'}};"></div>
-      <div class="slash" if="{{slashAnim > 0}}"></div>
-      <text class="dmg" if="{{slashAnim > 0}}">9999999</text>
+    <div class="deck-page" if="{{screen === 'deck'}}">
+      <div class="deck-header">
+        <text class="can-txt">🥫{{catFood}}</text>
+        <text class="gacha-nav-btn" @click="openGacha">🎰轉蛋</text>
+        <text class="start-btn" @click="startBattle">⚔️出擊</text>
+      </div>
+      <div class="selected-box">
+        <div class="slot-item" for="{{deck}}" @click="removeFromDeck($idx)">
+          <text class="slot-icon">{{$item.icon}}</text>
+          <text class="slot-name">{{$item.name}}</text>
+        </div>
+      </div>
+      <text class="pool-tip">隊伍({{deck.length}}/10) 💥會心爆擊(打鋼鐵)：</text>
+      <list class="pool-list">
+        <list-item type="pitem" class="pool-row" for="{{unlockedCats}}">
+          <div class="pool-card" style="border-color: {{$item.border}};" @click="toggleCat($idx)">
+            <text class="p-left">{{$item.icon}}{{$item.name}}+{{$item.lv}}{{$item.crit > 0 ? '💥' : ''}}</text>
+            <text class="p-right">💰{{$item.cost}} {{isSelected($item.id) ? '✅' : '➕'}}</text>
+          </div>
+        </list-item>
+      </list>
     </div>
-    <text class="hp">HP: {{hp}}/20  {{time}}s/50s</text>
-    <div class="action-bar" if="{{state === 'spare' || state === 'sleep'}}">
-      <text class="act-btn fight" @click="onFight">攻擊</text>
-      <text class="act-btn spare" @click="onSpare">饒恕</text>
+
+    <div class="gacha-page" if="{{screen === 'gacha'}}">
+      <div class="gacha-top">
+        <text class="back-btn" @click="backToDeck">◀ 編隊</text>
+        <text class="can-txt">🥫 {{catFood}}</text>
+      </div>
+      <text class="banner-title">✨ 超激與爆擊祭典轉蛋 ✨</text>
+      <text class="banner-sub">傳說8% | 超激27% | 激稀有30% | 稀有35%</text>
+      <div class="capsule-box" style="border-color: {{gachaColor}};">
+        <text class="cap-emoji">{{gachaAnim ? '🌟' : (lastPull ? lastPull.icon : '🔮')}}</text>
+        <text class="cap-rarity" style="color: {{gachaColor}};" if="{{lastPull && !gachaAnim}}">{{lastPull.rarity}}</text>
+        <text class="cap-name" if="{{lastPull && !gachaAnim}}">{{lastPull.name}} {{pullStatus}}</text>
+        <text class="cap-name" if="{{!lastPull && !gachaAnim}}">點擊下方消耗罐頭抽卡</text>
+        <text class="cap-name" if="{{gachaAnim}}">金光閃耀中...</text>
+      </div>
+      <text class="pull-btn" @click="drawGacha">🎰 抽1次 (🥫150)</text>
+      <text class="free-can-btn" @click="claimBonus">+ 領取每日補給 (🥫300)</text>
     </div>
-    <text class="btn" if="{{state === 'gameover' || state === 'win'}}" @click="restart">{{state === 'win' ? '你贏了 (重玩)' : '保持決心 (重來)'}}</text>
-    <div class="joy-box" if="{{state === 'playing'}}" @touchstart="onJoyTouch" @touchmove="onJoyTouch" @touchend="onJoyEnd">
-      <div class="joy-knob" style="left: {{stickX}}px; top: {{stickY}}px; background-color: {{isBlueSoul ? '#0088ff' : '#ff0000'}};"></div>
+
+    <div class="battle-page" if="{{screen === 'battle'}}">
+      <div class="top-bar">
+        <text class="money-txt">💰{{money}}/{{maxMoney}}</text>
+        <text class="stage-txt">第{{stage}}關</text>
+        <text class="edit-deck-btn" @click="backToDeck">編隊</text>
+      </div>
+      <div class="battlefield">
+        <div class="base my-base">
+          <text class="base-hp">{{myBaseHp}}</text>
+          <text class="base-icon">🏰</text>
+        </div>
+        <div class="base enemy-base">
+          <text class="base-hp">{{enemyBaseHp}}</text>
+          <text class="base-icon">🏯</text>
+        </div>
+        <div class="cannon-beam" if="{{cannonAnim > 0}}"></div>
+        <text class="crit-banner" if="{{critAnim > 0}}">💥 會心一擊!</text>
+        <div class="unit" for="{{myUnits}}" style="left: {{$item.x}}px; bottom: 6px; width: {{$item.w}}px; height: {{$item.h}}px; background-color: {{$item.color}};">
+          <text class="unit-icon">{{$item.icon}}</text>
+        </div>
+        <div class="unit" for="{{enemyUnits}}" style="left: {{$item.x}}px; bottom: 6px; width: {{$item.w}}px; height: {{$item.h}}px; background-color: {{$item.color}}; border-color: {{$item.metal ? '#00ffff' : '#ffffff'}};">
+          <text class="unit-icon">{{$item.icon}}</text>
+        </div>
+      </div>
+      <div class="controls" if="{{state === 'playing'}}">
+        <div class="sys-row">
+          <text class="sys-btn up-btn" @click="upgradeWallet">工作狂{{walletLv}}級 💰{{walletCost}}</text>
+          <text class="sys-btn cannon-btn" @click="fireCannon">{{cannonCharge >= 100 ? '⚡發射貓咪砲!' : '砲 ' + cannonCharge + '%'}}</text>
+        </div>
+        <div class="deck-grid">
+          <div class="battle-slot" for="{{deck}}" style="border-color: {{$item.border}};" @click="spawnDeckUnit($idx)">
+            <text class="b-icon">{{$item.icon}}</text>
+            <text class="b-cost">💰{{$item.cost}}</text>
+          </div>
+        </div>
+      </div>
+      <div class="result-box" if="{{state !== 'playing'}}">
+        <text class="result-title">{{state === 'win' ? '🎉 勝利! +🥫150' : '💀 城堡被毀！'}}</text>
+        <div class="res-btns">
+          <text class="restart-btn" @click="nextOrRestart">{{state === 'win' ? '下一關' : '重來'}}</text>
+          <text class="restart-btn deck-back" @click="backToDeck">編隊/抽卡</text>
+        </div>
+      </div>
     </div>
-    <text class="joy-tip" if="{{state === 'playing'}}">{{isBlueSoul ? '搖桿往上推跳躍' : '拖動紅點閃躲'}}</text>
   </div>
 </template>
 
 <style>
-  .container { flex-direction: column; align-items: center; justify-content: flex-start; background-color: #000000; width: 100%; height: 100%; padding-top: 16px; }
-  .title { color: #ffffff; font-size: 13px; margin-bottom: 4px; text-align: center; height: 32px; width: 180px; }
-  .arena { width: 164px; height: 164px; border-width: 3px; border-color: #ffffff; background-color: #000000; position: relative; overflow: hidden; }
-  .heart { width: 12px; height: 12px; border-radius: 6px; border-width: 1px; border-color: #ffffff; position: absolute; }
-  .bone { position: absolute; }
-  .beam { position: absolute; }
-  .slash { width: 130px; height: 5px; background-color: #ff0000; position: absolute; left: 16px; top: 78px; transform: rotate(45deg); }
-  .dmg { color: #ff0000; font-size: 22px; position: absolute; left: 26px; top: 52px; }
-  .hp { color: #ffff00; font-size: 13px; margin-top: 4px; }
-  .action-bar { flex-direction: row; margin-top: 12px; }
-  .act-btn { font-size: 15px; padding: 6px 10px; margin: 0 4px; border-width: 2px; }
-  .fight { color: #ff6600; border-color: #ff6600; }
-  .spare { color: #ffff00; border-color: #ffff00; }
-  .btn { color: #ff0000; font-size: 15px; margin-top: 14px; padding: 6px 12px; border-width: 2px; border-color: #ff0000; }
-  .joy-box { width: 112px; height: 112px; border-radius: 56px; border-width: 3px; border-color: #888888; background-color: #141414; margin-top: 8px; position: relative; }
-  .joy-knob { width: 38px; height: 38px; border-radius: 19px; border-width: 2px; border-color: #ffffff; position: absolute; }
-  .joy-tip { color: #00ffff; font-size: 12px; margin-top: 4px; }
+  .container { flex-direction: column; align-items: center; background-color: #111111; width: 100%; height: 100%; padding-top: 14px; }
+  .deck-page { flex-direction: column; align-items: center; width: 184px; height: 100%; }
+  .deck-header { flex-direction: row; justify-content: space-between; align-items: center; width: 178px; margin-bottom: 5px; }
+  .can-txt { color: #ffdd00; font-size: 12px; }
+  .gacha-nav-btn { background-color: #6600cc; color: #ffffff; font-size: 11px; padding: 4px 7px; border-radius: 5px; border-width: 1px; border-color: #ffdd00; }
+  .start-btn { background-color: #cc3333; color: #ffffff; font-size: 11px; padding: 4px 7px; border-radius: 5px; border-width: 1px; border-color: #ffffff; }
+  .selected-box { flex-direction: row; flex-wrap: wrap; width: 180px; height: 74px; background-color: #1f1f1f; border-width: 1px; border-color: #666666; border-radius: 6px; padding: 2px; }
+  .slot-item { width: 33px; height: 33px; margin: 1px; background-color: #2c2c2c; border-radius: 4px; flex-direction: column; align-items: center; justify-content: center; }
+  .slot-icon { font-size: 12px; }
+  .slot-name { color: #ffffff; font-size: 7px; }
+  .pool-tip { color: #aaaaaa; font-size: 9px; margin: 3px 0; }
+  .pool-list { width: 178px; height: 255px; }
+  .pool-row { width: 178px; height: 33px; margin-bottom: 3px; }
+  .pool-card { width: 176px; height: 31px; background-color: #1c1c1c; border-width: 1px; border-radius: 5px; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 5px; }
+  .p-left { color: #ffffff; font-size: 10px; }
+  .p-right { color: #ffdd00; font-size: 10px; }
+  .gacha-page { flex-direction: column; align-items: center; width: 184px; height: 100%; }
+  .gacha-top { flex-direction: row; justify-content: space-between; align-items: center; width: 176px; margin-bottom: 10px; }
+  .back-btn { background-color: #333333; color: #ffffff; font-size: 12px; padding: 4px 8px; border-radius: 5px; }
+  .banner-title { color: #ffaa00; font-size: 12px; margin-bottom: 2px; }
+  .banner-sub { color: #00ffff; font-size: 9px; margin-bottom: 12px; }
+  .capsule-box { width: 164px; height: 150px; background-color: #1c1426; border-width: 3px; border-radius: 14px; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .cap-emoji { font-size: 42px; margin-bottom: 6px; }
+  .cap-rarity { font-size: 12px; margin-bottom: 2px; }
+  .cap-name { color: #ffffff; font-size: 13px; text-align: center; }
+  .pull-btn { background-color: #ff6600; color: #ffffff; font-size: 14px; padding: 8px 18px; border-radius: 8px; border-width: 2px; border-color: #ffdd00; margin-bottom: 10px; }
+  .free-can-btn { color: #00ffff; font-size: 11px; padding: 4px 8px; border-width: 1px; border-color: #00ffff; border-radius: 5px; }
+  .battle-page { flex-direction: column; align-items: center; width: 100%; height: 100%; }
+  .top-bar { flex-direction: row; justify-content: space-between; align-items: center; width: 176px; margin-bottom: 3px; }
+  .money-txt { color: #ffdd00; font-size: 11px; }
+  .stage-txt { color: #00ffff; font-size: 11px; }
+  .edit-deck-btn { color: #ffffff; background-color: #444444; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+  .battlefield { width: 178px; height: 115px; background-color: #243322; border-width: 2px; border-color: #ffffff; position: relative; overflow: hidden; }
+  .base { width: 26px; height: 68px; position: absolute; bottom: 4px; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .my-base { right: 2px; background-color: #3366cc; border-radius: 4px; }
+  .enemy-base { left: 2px; background-color: #cc3333; border-radius: 4px; }
+  .base-hp { color: #ffffff; font-size: 9px; margin-bottom: 2px; }
+  .base-icon { font-size: 15px; margin-bottom: 4px; }
+  .cannon-beam { width: 148px; height: 22px; background-color: #00ffff; position: absolute; left: 26px; bottom: 14px; border-width: 2px; border-color: #ffffff; }
+  .crit-banner { color: #ffdd00; font-size: 12px; position: absolute; left: 52px; top: 8px; }
+  .unit { position: absolute; border-radius: 4px; align-items: center; justify-content: center; border-width: 1px; border-color: #ffffff; }
+  .unit-icon { font-size: 13px; }
+  .controls { flex-direction: column; align-items: center; width: 184px; margin-top: 6px; }
+  .sys-row { flex-direction: row; justify-content: space-between; width: 178px; margin-bottom: 6px; }
+  .sys-btn { width: 86px; height: 30px; font-size: 10px; text-align: center; border-radius: 5px; border-width: 1px; padding-top: 7px; }
+  .up-btn { background-color: #332b00; color: #ffdd00; border-color: #ffdd00; }
+  .cannon-btn { background-color: #002b33; color: #00ffff; border-color: #00ffff; }
+  .deck-grid { flex-direction: row; flex-wrap: wrap; width: 180px; justify-content: flex-start; }
+  .battle-slot { width: 34px; height: 46px; margin: 1px; background-color: #1c1c1c; border-width: 2px; border-radius: 5px; flex-direction: column; align-items: center; justify-content: center; }
+  .b-icon { font-size: 14px; }
+  .b-cost { color: #ffdd00; font-size: 8px; margin-top: 2px; }
+  .result-box { flex-direction: column; align-items: center; margin-top: 18px; }
+  .result-title { color: #ffdd00; font-size: 16px; margin-bottom: 12px; }
+  .res-btns { flex-direction: row; }
+  .restart-btn { color: #ffffff; background-color: #cc3333; font-size: 13px; padding: 6px 10px; margin: 0 4px; border-radius: 6px; border-width: 1px; border-color: #ffffff; }
+  .deck-back { background-color: #6600cc; }
 </style>
 
 <script>
 export default {
   private: {
-    hp: 20, time: 0, state: 'playing', isBlueSoul: false, sansDialogue: '* 今天真是美好的一天...',
-    heartX: 73, heartY: 73, vy: 0, stickX: 34, stickY: 34, moveVx: 0, moveVy: 0,
-    bones: [], blasters: [], timer: null, secTimer: null, tick: 0, slashAnim: 0
+    screen: 'deck', catFood: 600, stage: 1, state: 'playing',
+    money: 200, maxMoney: 600, walletLv: 1, walletCost: 100,
+    cannonCharge: 0, cannonAnim: 0, critAnim: 0, myBaseHp: 800, enemyBaseHp: 700,
+    myUnits: new Array(), enemyUnits: new Array(), timer: null, tick: 0,
+    deck: new Array(), unlockedCats: new Array(),
+    gachaAnim: false, lastPull: null, pullStatus: '', gachaColor: '#ffaa00',
+    gachaPool: new Array(
+      { id: 10, name: '藝術家', rarity: '稀有', cost: 220, hp: 420, atk: 28, crit: 0, range: 10, area: true, speed: -2, w: 22, h: 26, color: '#ff99ff', border: '#ff66cc', icon: '🎨', lv: 1 },
+      { id: 11, name: '美模貓', rarity: '稀有', cost: 320, hp: 160, atk: 42, crit: 0, range: 34, area: true, speed: -2, w: 22, h: 26, color: '#ff66aa', border: '#ff66cc', icon: '💃', lv: 1 },
+      { id: 18, name: '攝影師', rarity: '稀有', cost: 280, hp: 210, atk: 52, crit: 0.15, range: 26, area: true, speed: -2, w: 22, h: 26, color: '#ffcc66', border: '#ff66cc', icon: '📸', lv: 1 },
+      { id: 19, name: '侏羅紀', rarity: '稀有', cost: 200, hp: 190, atk: 48, crit: 0.45, range: 8, area: false, speed: -3, w: 22, h: 24, color: '#99ff99', border: '#ff66cc', icon: '🦖', lv: 1 },
+      { id: 12, name: '狂亂牆', rarity: '激稀有', cost: 150, hp: 460, atk: 8, crit: 0, range: 6, area: false, speed: -4, w: 22, h: 32, color: '#222222', border: '#00ffff', icon: '🖤', lv: 1 },
+      { id: 17, name: '狂亂腿', rarity: '激稀有', cost: 300, hp: 200, atk: 55, crit: 0, range: 36, area: true, speed: -3, w: 22, h: 34, color: '#111111', border: '#00ffff', icon: '⚡', lv: 1 },
+      { id: 25, name: '暴風貓', rarity: '激稀有', cost: 360, hp: 220, atk: 35, crit: 0.35, range: 16, area: true, speed: -4, w: 24, h: 24, color: '#005577', border: '#00ffff', icon: '🌪️', lv: 1 },
+      { id: 20, name: '狂亂魚', rarity: '激稀有', cost: 600, hp: 480, atk: 95, crit: 0.25, range: 10, area: false, speed: -3, w: 26, h: 24, color: '#004466', border: '#00ffff', icon: '🦈', lv: 1 },
+      { id: 21, name: '狂亂龍', rarity: '激稀有', cost: 750, hp: 320, atk: 115, crit: 0, range: 46, area: false, speed: -2, w: 28, h: 26, color: '#003322', border: '#00ffff', icon: '🐊', lv: 1 },
+      { id: 13, name: '地藏', rarity: '超激稀有', cost: 500, hp: 280, atk: 75, crit: 0, range: 30, area: true, speed: -3, w: 22, h: 26, color: '#cccccc', border: '#ffaa00', icon: '🗿', lv: 1 },
+      { id: 14, name: '姆特貓', rarity: 'EX傳說', cost: 1100, hp: 500, atk: 220, crit: 0, range: 42, area: true, speed: -2, w: 32, h: 42, color: '#4b0082', border: '#ffaa00', icon: '🐉', lv: 1 },
+      { id: 15, name: '白無垢', rarity: '超激稀有', cost: 1300, hp: 680, atk: 160, crit: 0, range: 48, area: true, speed: -2, w: 30, h: 40, color: '#e6f7ff', border: '#ffaa00', icon: '🦊', lv: 1 },
+      { id: 16, name: '黑獸加迪', rarity: '超激稀有', cost: 1500, hp: 850, atk: 260, crit: 0, range: 38, area: true, speed: -3, w: 34, h: 44, color: '#1a0033', border: '#ff3366', icon: '🐺', lv: 1 },
+      { id: 22, name: '皇獸牙王', rarity: '超激稀有', cost: 1600, hp: 920, atk: 240, crit: 0.25, range: 46, area: true, speed: -2, w: 34, h: 44, color: '#fff5cc', border: '#ffaa00', icon: '👑', lv: 1 },
+      { id: 23, name: '真田幸村', rarity: '超激稀有', cost: 950, hp: 380, atk: 280, crit: 0, range: 12, area: true, speed: -7, w: 28, h: 32, color: '#990000', border: '#ffaa00', icon: '⚔️', lv: 1 },
+      { id: 24, name: '京坂七穗', rarity: '傳說稀有', cost: 1800, hp: 980, atk: 320, crit: 0.65, range: 50, area: true, speed: -3, w: 34, h: 44, color: '#ff66ff', border: '#00ffaa', icon: '🌈', lv: 1 }
+    )
   },
-  onReady() { this.restart() },
-  onDestroy() { clearInterval(this.timer); clearInterval(this.secTimer) },
-  onJoyTouch(e) {
-    if (this.state !== 'playing' || !e.touches || !e.touches[0]) return
-    let t = e.touches[0]
-    let tx = t.offsetX !== undefined ? t.offsetX : (t.clientX - 40)
-    let ty = t.offsetY !== undefined ? t.offsetY : (t.clientY - 250)
-    let dx = tx - 53, dy = ty - 53
-    let dist = Math.sqrt(dx * dx + dy * dy), maxDist = 32
-    if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist }
-    this.stickX = Math.round(34 + dx); this.stickY = Math.round(34 + dy)
-    this.moveVx = (dx / maxDist) * 5.2; this.moveVy = (dy / maxDist) * 5.2
-    if (this.isBlueSoul && dy < -10 && this.heartY >= 142) { this.vy = -9 }
+  onReady() {
+    this.unlockedCats = new Array(
+      { id: 1, name: '貓咪', rarity: '基本', cost: 50, hp: 60, atk: 12, crit: 0, range: 6, area: false, speed: -3, w: 18, h: 18, color: '#ffffff', border: '#aaaaaa', icon: '🐱', lv: 1 },
+      { id: 2, name: '坦克貓', rarity: '基本', cost: 100, hp: 260, atk: 5, crit: 0, range: 6, area: false, speed: -2, w: 20, h: 30, color: '#dddddd', border: '#aaaaaa', icon: '🛡️', lv: 1 },
+      { id: 3, name: '戰鬥貓', rarity: '基本', cost: 200, hp: 130, atk: 26, crit: 0, range: 8, area: false, speed: -3, w: 20, h: 20, color: '#ff9999', border: '#aaaaaa', icon: '🪓', lv: 1 },
+      { id: 4, name: '噁心貓', rarity: '基本', cost: 250, hp: 110, atk: 32, crit: 0, range: 32, area: false, speed: -2, w: 20, h: 32, color: '#ffcc99', border: '#aaaaaa', icon: '🦵', lv: 1 },
+      { id: 5, name: '牛貓', rarity: '基本', cost: 350, hp: 180, atk: 24, crit: 0, range: 8, area: false, speed: -6, w: 24, h: 20, color: '#ffffaa', border: '#aaaaaa', icon: '🐂', lv: 1 },
+      { id: 6, name: '鳥貓', rarity: '基本', cost: 450, hp: 120, atk: 48, crit: 0, range: 22, area: true, speed: -2, w: 24, h: 22, color: '#aaddff', border: '#aaaaaa', icon: '🕊️', lv: 1 },
+      { id: 7, name: '魚貓', rarity: '基本', cost: 550, hp: 320, atk: 65, crit: 0.1, range: 8, area: false, speed: -3, w: 24, h: 22, color: '#66ccff', border: '#aaaaaa', icon: '🐟', lv: 1 },
+      { id: 8, name: '蜥蜴貓', rarity: '基本', cost: 700, hp: 220, atk: 85, crit: 0, range: 44, area: false, speed: -2, w: 26, h: 24, color: '#88ff88', border: '#aaaaaa', icon: '🦎', lv: 1 },
+      { id: 9, name: '巨人貓', rarity: '基本', cost: 900, hp: 650, atk: 110, crit: 0, range: 10, area: true, speed: -2, w: 28, h: 38, color: '#ffaa66', border: '#aaaaaa', icon: '💪', lv: 1 }
+    )
+    this.deck = this.unlockedCats.slice(0, 9)
   },
-  onJoyEnd() { this.stickX = 34; this.stickY = 34; this.moveVx = 0; this.moveVy = 0 },
-  restart() {
-    clearInterval(this.timer); clearInterval(this.secTimer)
-    this.hp = 20; this.time = 0; this.state = 'playing'; this.isBlueSoul = false
-    this.sansDialogue = '* 今天真是美好的一天...'; this.heartX = 73; this.heartY = 73; this.vy = 0
-    this.stickX = 34; this.stickY = 34; this.moveVx = 0; this.moveVy = 0
-    this.bones = []; this.blasters = []; this.tick = 0; this.slashAnim = 0
-    this.secTimer = setInterval(() => {
-      if (this.state === 'playing') {
-        this.time++
-        if (this.time === 25) { this.state = 'spare'; this.bones = []; this.blasters = []; this.sansDialogue = '* 算了，我們停戰吧？' }
-        if (this.time >= 50) { this.state = 'sleep'; this.bones = []; this.blasters = []; this.sansDialogue = '* zzz... (他睡著了!)' }
+  onDestroy() { clearInterval(this.timer) },
+  openGacha() { this.screen = 'gacha'; this.lastPull = null; this.gachaColor = '#ffaa00' },
+  claimBonus() { this.catFood += 300 },
+  drawGacha() {
+    if (this.catFood < 150 || this.gachaAnim) return
+    this.catFood -= 150; this.gachaAnim = true; this.gachaColor = '#ffffff'
+    setTimeout(() => {
+      let r = Math.random(), poolIdx = 0
+      if (r < 0.08) poolIdx = 15
+      else if (r < 0.35) poolIdx = 9 + Math.floor(Math.random() * 6)
+      else if (r < 0.65) poolIdx = 4 + Math.floor(Math.random() * 5)
+      else poolIdx = Math.floor(Math.random() * 4)
+      let picked = this.gachaPool.slice(poolIdx, poolIdx + 1).pop()
+      let list = this.unlockedCats.slice(), found = -1
+      for (let i = 0; i < list.length; i++) {
+        let item = list.slice(i, i + 1).pop()
+        if (item.id === picked.id) { found = i; break }
       }
-    }, 1000)
-    this.timer = setInterval(() => {
-      if (this.state === 'playing') { this.tick++; this.stepGame() }
-    }, 60)
-  },
-  onSpare() {
-    if (this.state === 'spare') {
-      this.sansDialogue = '* 真的被騙了啊...'; this.hp = 1; this.state = 'playing'
-      let arr = []
-      for (let x = 6; x < 150; x += 20) { arr.push({ x: x, y: 0, vx: 0, vy: 5, w: 9, h: 150, color: '#ffffff', isCyan: false }) }
-      this.bones = arr
-    } else if (this.state === 'sleep') { this.sansDialogue = '* zzz... (他還在睡)' }
-  },
-  onFight() {
-    if (this.state === 'spare') { this.sansDialogue = '* MISS! (他閃開了)'; this.state = 'playing' }
-    else if (this.state === 'sleep') {
-      this.slashAnim = 1; this.sansDialogue = '* 9999999! (擊中了!)'
-      setTimeout(() => { this.sansDialogue = '* ...我去趟烤比店。'; this.state = 'win'; clearInterval(this.timer); clearInterval(this.secTimer) }, 1500)
-    }
-  },
-  stepGame() {
-    if (this.tick % 140 === 0) {
-      this.isBlueSoul = !this.isBlueSoul
-      this.sansDialogue = this.isBlueSoul ? '* 感受重力的壓迫吧!' : '* 別以為這就結束了!'
-      this.vy = 0
-    }
-    let nextBones = this.bones.slice()
-    if (this.isBlueSoul && this.tick % 26 === 0) {
-      let gapY = 52 + Math.floor(Math.random() * 52)
-      nextBones.push({ x: 156, y: 0, vx: -4.2, vy: 0, w: 10, h: gapY - 22, color: '#ffffff', isCyan: false })
-      nextBones.push({ x: 156, y: gapY + 22, vx: -4.2, vy: 0, w: 10, h: 158 - (gapY + 22), color: '#ffffff', isCyan: false })
-    }
-    if (!this.isBlueSoul && this.tick % 16 === 0) {
-      let isCyan = Math.random() > 0.7, fromLeft = Math.random() > 0.5
-      nextBones.push({ x: fromLeft ? -8 : 156, y: Math.floor(Math.random() * 124), vx: fromLeft ? 4.8 : -4.8, vy: 0, w: 9, h: 32, color: isCyan ? '#00ffff' : '#ffffff', isCyan: isCyan })
-    }
-    let nextBlasters = this.blasters.slice()
-    if (this.tick % 38 === 0) {
-      let isH = Math.random() > 0.5, pos = 22 + Math.floor(Math.random() * 112)
-      nextBlasters.push({ isH: isH, pos: pos, warn: 14, fire: 8, x: isH ? 0 : pos, y: isH ? pos : 0, w: isH ? 158 : 3, h: isH ? 3 : 158, color: '#ff0000' })
-    }
-    this.heartX = Math.round(Math.max(4, Math.min(142, this.heartX + this.moveVx)))
-    if (this.isBlueSoul) {
-      this.vy += 0.9; this.heartY = Math.round(this.heartY + this.vy)
-      if (this.heartY >= 144) { this.heartY = 144; this.vy = 0 }
-      if (this.heartY < 4) this.heartY = 4
-    } else {
-      this.heartY = Math.round(Math.max(4, Math.min(142, this.heartY + this.moveVy)))
-    }
-    let isMoving = Math.abs(this.moveVx) > 0.3 || Math.abs(this.moveVy) > 0.3 || Math.abs(this.vy) > 0.3
-    let keptBlasters = []
-    for (let i = 0; i < nextBlasters.length; i++) {
-      let g = nextBlasters[i]
-      if (g.warn > 0) { g.warn--; keptBlasters.push(g) }
-      else if (g.fire > 0) {
-        g.fire--; g.color = '#ffffff'; g.x = g.isH ? 0 : g.pos - 9; g.y = g.isH ? g.pos - 9 : 0; g.w = g.isH ? 158 : 20; g.h = g.isH ? 20 : 158
-        if ((g.isH && Math.abs(this.heartY + 6 - g.pos) < 14) || (!g.isH && Math.abs(this.heartX + 6 - g.pos) < 14)) this.takeDamage()
-        keptBlasters.push(g)
+      if (found >= 0) {
+        let target = list.slice(found, found + 1).pop()
+        target.lv++; target.hp = Math.round(target.hp * 1.2); target.atk = Math.round(target.atk * 1.2)
+        list.splice(found, 1, target)
+        this.unlockedCats = list; this.lastPull = target; this.pullStatus = '升級 +' + target.lv + '!'
+      } else {
+        let copy = Object.assign({}, picked)
+        list.push(copy); this.unlockedCats = list; this.lastPull = copy; this.pullStatus = 'NEW 解鎖!'
+        if (this.deck.length < 10) { let d = this.deck.slice(); d.push(copy); this.deck = d }
       }
-    }
-    this.blasters = keptBlasters
-    let keptBones = []
-    for (let i = 0; i < nextBones.length; i++) {
-      let b = nextBones[i]
-      b.x = Math.round(b.x + b.vx); b.y = Math.round(b.y + b.vy)
-      if (this.heartX + 11 > b.x && this.heartX + 1 < b.x + b.w && this.heartY + 11 > b.y && this.heartY + 1 < b.y + b.h) {
-        if (!b.isCyan || isMoving) this.takeDamage()
-      }
-      if (b.x > -24 && b.x < 176 && b.y < 176) keptBones.push(b)
-    }
-    this.bones = keptBones
+      this.gachaColor = picked.border; this.gachaAnim = false
+    }, 600)
   },
-  takeDamage() {
-    this.hp = Math.max(0, this.hp - 1)
-    if (this.hp === 0) { this.state = 'gameover'; this.sansDialogue = '* 看來你還是不夠有決心...'; clearInterval(this.timer); clearInterval(this.secTimer) }
+  isSelected(id) {
+    for (let i = 0; i < this.deck.length; i++) {
+      let item = this.deck.slice(i, i + 1).pop()
+      if (item && item.id === id) return true
+    }
+    return false
+  },
+  toggleCat(idx) {
+    let cat = this.unlockedCats.slice(idx, idx + 1).pop()
+    let arr = this.deck.slice(), found = -1
+    for (let i = 0; i < arr.length; i++) {
+      let item = arr.slice(i, i + 1).pop()
+      if (item.id === cat.id) { found = i; break }
+    }
+    if (found >= 0) { arr.splice(found, 1); this.deck = arr }
+    else if (arr.length < 10) { arr.push(cat); this.deck = arr }
+  },
+  removeFromDeck(idx) { let arr = this.deck.slice(); arr.splice(idx, 1); this.deck = arr },
+  startBattle() { if (this.deck.length > 0) { this.screen = 'battle'; this.initStage() } },
+  backToDeck() { clearInterval(this.timer); this.screen = 'deck' },
+  initStage() {
+    clearInterval(this.timer); this.state = 'playing'; this.money = 200; this.walletLv = 1; this.maxMoney = 600; this.walletCost = 100
+    this.cannonCharge = 0; this.cannonAnim = 0; this.critAnim = 0; this.myBaseHp = 800; this.enemyBaseHp = 600 + this.stage * 400
+    this.myUnits = new Array(); this.enemyUnits = new Array(); this.tick = 0
+    this.timer = setInterval(() => { if (this.state === 'playing') { this.tick++; this.gameLoop() } }, 80)
+  },
+  nextOrRestart() { if (this.state === 'win') this.stage++; this.initStage() },
+  upgradeWallet() { if (this.money >= this.walletCost && this.walletLv < 8) { this.money -= this.walletCost; this.walletLv++; this.maxMoney += 350; this.walletCost += 150 } },
+  fireCannon() {
+    if (this.cannonCharge >= 100) {
+      this.cannonCharge = 0; this.cannonAnim = 6; let arr = this.enemyUnits.slice()
+      for (let i = 0; i < arr.length; i++) {
+        let u = arr.slice(i, i + 1).pop()
+        u.hp -= u.metal ? 1 : (150 + this.stage * 40)
+        u.x = Math.max(24, u.x - 28)
+        arr.splice(i, 1, u)
+      }
+      this.enemyUnits = arr.filter(u => u.hp > 0)
+    }
+  },
+  spawnDeckUnit(idx) {
+    let c = this.deck.slice(idx, idx + 1).pop()
+    if (c && this.money >= c.cost) {
+      this.money -= c.cost; let arr = this.myUnits.slice()
+      arr.push({ x: 134, hp: c.hp, atk: c.atk, crit: c.crit, range: c.range, area: c.area, speed: c.speed, w: c.w, h: c.h, color: c.color, icon: c.icon })
+      this.myUnits = arr
+    }
+  },
+  dealDamage(cat, ene) {
+    let isCrit = cat.crit > 0 && Math.random() < cat.crit
+    if (isCrit) { this.critAnim = 5; ene.hp -= cat.atk * 2 }
+    else { ene.hp -= ene.metal ? 1 : cat.atk }
+  },
+  gameLoop() {
+    if (this.cannonAnim > 0) this.cannonAnim--
+    if (this.critAnim > 0) this.critAnim--
+    if (this.tick % 2 === 0) {
+      this.money = Math.min(this.maxMoney, this.money + 5 + this.walletLv * 4)
+      if (this.cannonCharge < 100) this.cannonCharge = Math.min(100, this.cannonCharge + 2)
+    }
+    let nextEnemies = this.enemyUnits.slice()
+    if (this.tick % 30 === 0) nextEnemies.push({ x: 22, hp: 70 + this.stage * 25, atk: 12 + this.stage * 3, metal: false, speed: 3, w: 18, h: 18, color: '#ff4444', icon: '🐶' })
+    if (this.tick % 65 === 0) nextEnemies.push({ x: 22, hp: 14 + this.stage * 4, atk: 24 + this.stage * 5, metal: true, speed: 2, w: 24, h: 28, color: '#8c9ba5', icon: '🦾' })
+    if (this.tick % 130 === 0) nextEnemies.push({ x: 22, hp: 35 + this.stage * 8, atk: 45 + this.stage * 8, metal: true, speed: 2, w: 28, h: 32, color: '#b0c4de', icon: '⚙️' })
+    if (this.tick % 150 === 0) nextEnemies.push({ x: 22, hp: 650 + this.stage * 150, atk: 60 + this.stage * 12, metal: false, speed: 1, w: 30, h: 40, color: '#990000', icon: '🐻' })
+
+    let nextCats = this.myUnits.slice()
+    for (let i = 0; i < nextCats.length; i++) {
+      let cat = nextCats.slice(i, i + 1).pop()
+      let targets = new Array()
+      for (let j = 0; j < nextEnemies.length; j++) {
+        let ene = nextEnemies.slice(j, j + 1).pop()
+        if (cat.x - (ene.x + ene.w) <= cat.range && cat.x >= ene.x) targets.push(ene)
+      }
+      if (targets.length > 0) {
+        if (this.tick % 7 === 0) {
+          if (cat.area) {
+            for (let k = 0; k < targets.length; k++) {
+              let t = targets.slice(k, k + 1).pop()
+              this.dealDamage(cat, t)
+            }
+          } else {
+            let firstTarget = targets.slice(0, 1).pop()
+            this.dealDamage(cat, firstTarget)
+          }
+        }
+      } else {
+        if (cat.x <= 28 + cat.range) {
+          if (this.tick % 7 === 0) this.enemyBaseHp = Math.max(0, this.enemyBaseHp - cat.atk)
+        } else {
+          cat.x += cat.speed
+        }
+      }
+      nextCats.splice(i, 1, cat)
+    }
+
+    for (let j = 0; j < nextEnemies.length; j++) {
+      let ene = nextEnemies.slice(j, j + 1).pop()
+      let blocked = false
+      for (let i = 0; i < nextCats.length; i++) {
+        let cat = nextCats.slice(i, i + 1).pop()
+        if (cat.x - (ene.x + ene.w) <= 5 && cat.x >= ene.x) {
+          blocked = true
+          if (this.tick % 7 === 0) { cat.hp -= ene.atk; nextCats.splice(i, 1, cat) }
+          break
+        }
+      }
+      if (!blocked) {
+        if (ene.x + ene.w >= 146) {
+          if (this.tick % 7 === 0) this.myBaseHp = Math.max(0, this.myBaseHp - ene.atk)
+        } else {
+          ene.x += ene.speed
+        }
+      }
+      nextEnemies.splice(j, 1, ene)
+    }
+
+    this.myUnits = nextCats.filter(u => u.hp > 0)
+    this.enemyUnits = nextEnemies.filter(u => u.hp > 0)
+    if (this.enemyBaseHp <= 0) { this.state = 'win'; this.catFood += 150; clearInterval(this.timer) }
+    else if (this.myBaseHp <= 0) { this.state = 'gameover'; clearInterval(this.timer) }
   }
 }
 </script>
