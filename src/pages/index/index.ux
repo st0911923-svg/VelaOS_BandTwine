@@ -1,164 +1,390 @@
 <template>
-	<div class="container">
-		<!-- 顶部时间显示区域 -->
-		<div class="header" @click="exitApp">
-			<text class="time time1">{{ time[0] }}</text>
-			<text class="time time2">{{ time[1] }}</text>
-			<text class="time time3">{{ ":" }}</text>
-			<text class="time time4">{{ time[2] }}</text>
-			<text class="time time5">{{ time[3] }}</text>
-			<text class="pagetitle">{{ title }}</text>
-		</div>
+  <div class="container">
+    <text class="title">{{sansDialogue}}</text>
+    <canvas id="gameCanvas" class="canvas"></canvas>
+    <text class="hp">HP: {{hp}}/20  {{time}}s/50s</text>
 
-		<!-- 游戏标题图片 -->
-		<img src="/common/title.png" class="title-img" />
+    <!-- 假饶恕与最终反击按钮 -->
+    <div class="action-bar" if="{{state === 'spare' || state === 'sleep'}}">
+      <text class="act-btn fight" @click="onFight">⚔️ 攻击</text>
+      <text class="act-btn spare" @click="onSpare">💛 饶恕</text>
+    </div>
 
-		<!-- 游戏介绍 -->
-		<text class="section-title">作品介绍:</text>
+    <text class="btn" if="{{state === 'gameover' || state === 'win'}}" @click="restart">
+      {{state === 'win' ? '你赢了 (再玩一次)' : '保持决心 (重来)'}}
+    </text>
 
-		<!-- 游戏按钮区域 -->
-		<div class="game-container">
-			<div
-				class="game-btn"
-				for="{{ gameList }}"
-				onclick="handleGameSelect($item)"
-				tid="game-btn"
-			>
-				<text class="btn-text">{{ $item.name }}</text>
-			</div>
-		</div>
-
-		<!-- 关于按钮 -->
-		<input class="btn" type="button" value="关于" @click="routeToAbout" />
-	</div>
+    <!-- 底部虚拟摇杆控制区（不遮挡战斗框） -->
+    <div class="joy-area" if="{{state === 'playing'}}" @touchstart="onJoyStart" @touchmove="onJoyMove" @touchend="onJoyEnd">
+      <div class="joy-base">
+        <div class="joy-stick" style="left: {{joyX}}px; top: {{joyY}}px;"></div>
+      </div>
+      <text class="joy-tip">{{isBlueSoul ? '向上推摇杆跳跃' : '拖动摇杆躲避'}}</text>
+    </div>
+  </div>
 </template>
 
-<script>
-import router from "@system.router";
-import prompt from "@system.prompt";
-import app from "@system.app";
-
-export default {
-	private: {
-		title: "标题title",
-		hours: "00",
-		minutes: "00",
-		timer: null,
-		time: ["0", "0", "0", "0"], // 初始化时间数组
-		gameList: [
-			{ id: 1, name: "开始游戏", uri: "pages/start" },
-			{ id: 2, name: "继续游戏", uri: "pages/save" },
-		],
-	},
-
-	onInit() {
-		this.updateTime();
-		this.timer = setInterval(() => this.updateTime(), 1000);
-	},
-
-	onDestroy() {
-		this.timer && clearInterval(this.timer);
-	},
-
-	updateTime() {
-		const now = new Date();
-		const hours = now.getHours().toString().padStart(2, "0");
-		const minutes = now.getMinutes().toString().padStart(2, "0");
-
-		this.hours = hours;
-		this.minutes = minutes;
-		this.time = [hours[0], hours[1], minutes[0], minutes[1]];
-	},
-
-	handleGameSelect(item) {
-		item.uri
-			? router.push({ uri: item.uri })
-			: prompt.showToast({ message: "页面未配置" });
-	},
-
-	routeToAbout() {
-		router.push({ uri: "pages/about" });
-	},
-
-	exitApp() {
-		app.terminate();
-	},
-};
-</script>
-
 <style>
-@import "../../common/comm.css";
-
-.section-title {
-	width: 80%;
-	font-size: 28px;
-	color: #ffffff;
-	margin: 12px 0;
-	text-align: left;
-}
-
-.game-container {
-	width: 100%;
-	flex-direction: column;
-	align-items: center;
-}
-
-.game-btn {
-	width: 291px;
-	height: 78px;
-	opacity: 1;
-	border-radius: 28px;
-	background-color: #262626;
-	border: 3px solid rgba(255, 255, 255, 0.06);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	margin-bottom: 16px;
-}
-
-.btn-text {
-	font-size: 32px;
-	font-weight: 500;
-	color: #ffffff;
-}
-
-.btn {
-	width: 291px;
-	height: 78px;
-	font-size: 32px;
-	border: 3px solid rgba(255, 255, 255, 0.06);
-	border-radius: 28px;
-	color: #ffffff;
-}
-
-/* 圆形设备样式 */
-@media (shape: circle) {
-	.container {
-		padding-bottom: 60px;
-	}
-	.title-img {
-		margin-top: 95px;
-	}
-}
-
-/* 矩形设备样式 */
-@media (shape: rect) {
-	.title-img {
-		width: 268px;
-	}
-}
-
-/* 药丸形设备样式 */
-@media (shape: pill-shaped) {
-	.title-img {
-		width: 192px;
-	}
-	.game-btn {
-		width: 192px;
-	}
-	.btn {
-		width: 132px;
-		height: 68px;
-	}
-}
+  .container {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background-color: #000000;
+    width: 100%;
+    height: 100%;
+    padding-top: 18px;
+  }
+  .title {
+    color: #ffffff;
+    font-size: 14px;
+    margin-bottom: 4px;
+    text-align: center;
+    height: 34px;
+    width: 180px;
+  }
+  .canvas {
+    width: 164px;
+    height: 164px;
+    border-width: 3px;
+    border-color: #ffffff;
+    background-color: #000000;
+  }
+  .hp {
+    color: #ffff00;
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  .action-bar {
+    flex-direction: row;
+    margin-top: 16px;
+  }
+  .act-btn {
+    font-size: 16px;
+    padding: 6px 10px;
+    margin: 0 4px;
+    border-width: 2px;
+  }
+  .fight {
+    color: #ff6600;
+    border-color: #ff6600;
+  }
+  .spare {
+    color: #ffff00;
+    border-color: #ffff00;
+  }
+  .btn {
+    color: #ff0000;
+    font-size: 16px;
+    margin-top: 18px;
+    padding: 6px 12px;
+    border-width: 2px;
+    border-color: #ff0000;
+  }
+  .joy-area {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 160px;
+    margin-top: 8px;
+  }
+  .joy-base {
+    width: 110px;
+    height: 110px;
+    border-radius: 55px;
+    border-width: 3px;
+    border-color: #888888;
+    background-color: #1a1a1a;
+    position: relative;
+  }
+  .joy-stick {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background-color: #ff0000;
+    border-width: 2px;
+    border-color: #ffffff;
+    position: absolute;
+  }
+  .joy-tip {
+    color: #00ffff;
+    font-size: 12px;
+    margin-top: 6px;
+  }
 </style>
+
+<script>
+export default {
+  private: {
+    hp: 20,
+    time: 0,
+    state: 'playing',
+    isBlueSoul: false,
+    sansDialogue: '* 今天真是美好的一天...',
+    heartX: 82,
+    heartY: 82,
+    vy: 0,
+    // 摇杆坐标与速度向量（底座110，摇杆44，中心点为33）
+    joyX: 33,
+    joyY: 33,
+    moveVx: 0,
+    moveVy: 0,
+    startTouchX: 0,
+    startTouchY: 0,
+    bones: [],
+    blasters: [],
+    timer: null,
+    secTimer: null,
+    tick: 0,
+    slashAnim: 0
+  },
+  onShow() {
+    this.restart()
+  },
+  onDestroy() {
+    clearInterval(this.timer)
+    clearInterval(this.secTimer)
+  },
+  // 虚拟摇杆触摸控制
+  onJoyStart(e) {
+    if (!e.touches || !e.touches[0]) return
+    this.startTouchX = e.touches[0].clientX
+    this.startTouchY = e.touches[0].clientY
+  },
+  onJoyMove(e) {
+    if (this.state !== 'playing' || !e.touches || !e.touches[0]) return
+    let dx = e.touches[0].clientX - this.startTouchX
+    let dy = e.touches[0].clientY - this.startTouchY
+    let dist = Math.sqrt(dx * dx + dy * dy)
+    let maxDist = 33
+    if (dist > maxDist) {
+      dx = (dx / dist) * maxDist
+      dy = (dy / dist) * maxDist
+    }
+    this.joyX = 33 + dx
+    this.joyY = 33 + dy
+    this.moveVx = (dx / maxDist) * 4.5
+    this.moveVy = (dy / maxDist) * 4.5
+
+    // 蓝心重力模式下，向上推摇杆触发跳跃
+    if (this.isBlueSoul && dy < -12 && this.heartY >= 152) {
+      this.vy = -8.2
+    }
+  },
+  onJoyEnd() {
+    this.joyX = 33
+    this.joyY = 33
+    this.moveVx = 0
+    this.moveVy = 0
+  },
+  restart() {
+    clearInterval(this.timer)
+    clearInterval(this.secTimer)
+    this.hp = 20
+    this.time = 0
+    this.state = 'playing'
+    this.isBlueSoul = false
+    this.sansDialogue = '* 今天真是美好的一天...'
+    this.heartX = 82
+    this.heartY = 82
+    this.vy = 0
+    this.joyX = 33
+    this.joyY = 33
+    this.moveVx = 0
+    this.moveVy = 0
+    this.bones = []
+    this.blasters = []
+    this.tick = 0
+    this.slashAnim = 0
+
+    this.secTimer = setInterval(() => {
+      if (this.state === 'playing') {
+        this.time++
+        if (this.time === 25) {
+          this.state = 'spare'
+          this.bones = []
+          this.blasters = []
+          this.sansDialogue = '* 算了，我们停战吧？'
+        }
+        if (this.time >= 50) {
+          this.state = 'sleep'
+          this.bones = []
+          this.blasters = []
+          this.sansDialogue = '* zzz... (他睡着了!)'
+        }
+      }
+    }, 1000)
+
+    this.timer = setInterval(() => {
+      if (this.state === 'playing') {
+        this.tick++
+        this.spawnPatterns()
+        this.updateGame()
+      } else {
+        this.drawStaticScene()
+      }
+    }, 40)
+  },
+  onSpare() {
+    if (this.state === 'spare') {
+      this.sansDialogue = '* 真的被骗了啊... 死吧!'
+      this.hp = 1
+      this.state = 'playing'
+      for (let x = 8; x < 156; x += 16) {
+        this.bones.push({ x: x, y: 0, vx: 0, vy: 5, w: 9, h: 164, color: '#ffffff' })
+      }
+    } else if (this.state === 'sleep') {
+      this.sansDialogue = '* zzz... (他还在睡)'
+    }
+  },
+  onFight() {
+    if (this.state === 'spare') {
+      this.sansDialogue = '* MISS! (他轻松躲开了)'
+      this.state = 'playing'
+    } else if (this.state === 'sleep') {
+      this.slashAnim = 1
+      this.sansDialogue = '* 9999999! (击中了!)'
+      setTimeout(() => {
+        this.sansDialogue = '* ...我去趟烤比店。'
+        this.state = 'win'
+        clearInterval(this.timer)
+        clearInterval(this.secTimer)
+      }, 1500)
+    }
+  },
+  spawnPatterns() {
+    if (this.tick % 200 === 0) {
+      this.isBlueSoul = !this.isBlueSoul
+      this.sansDialogue = this.isBlueSoul ? '* 感受重力的压迫吧!' : '* 别以为这就结束了!'
+      this.vy = 0
+    }
+
+    if (this.isBlueSoul && this.tick % 32 === 0) {
+      let gapY = 55 + Math.random() * 55
+      this.bones.push({ x: 170, y: 0, vx: -3.2, vy: 0, w: 9, h: gapY - 20, color: '#ffffff' })
+      this.bones.push({ x: 170, y: gapY + 20, vx: -3.2, vy: 0, w: 9, h: 164 - (gapY + 20), color: '#ffffff' })
+    }
+
+    if (!this.isBlueSoul && this.tick % 22 === 0) {
+      let isCyan = Math.random() > 0.7
+      let fromLeft = Math.random() > 0.5
+      this.bones.push({
+        x: fromLeft ? -10 : 174,
+        y: Math.random() * 130,
+        vx: fromLeft ? 3.8 : -3.8,
+        vy: 0,
+        w: 8,
+        h: 32,
+        color: isCyan ? '#00ffff' : '#ffffff',
+        isCyan: isCyan
+      })
+    }
+
+    if (this.tick % 50 === 0) {
+      let isHorizontal = Math.random() > 0.5
+      let pos = 22 + Math.random() * 120
+      this.blasters.push({
+        isHorizontal: isHorizontal,
+        pos: pos,
+        warnTimer: 18,
+        fireTimer: 10
+      })
+    }
+  },
+  updateGame() {
+    const canvas = this.$element('gameCanvas')
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, 164, 164)
+
+    // 摇杆位移计算
+    this.heartX = Math.max(8, Math.min(156, this.heartX + this.moveVx))
+    if (this.isBlueSoul) {
+      this.vy += 0.65
+      this.heartY += this.vy
+      if (this.heartY >= 154) { this.heartY = 154; this.vy = 0 }
+      if (this.heartY < 8) this.heartY = 8
+    } else {
+      this.heartY = Math.max(8, Math.min(156, this.heartY + this.moveVy))
+    }
+
+    let isMoving = Math.abs(this.moveVx) > 0.3 || Math.abs(this.moveVy) > 0.3 || Math.abs(this.vy) > 0.3
+
+    ctx.fillStyle = this.isBlueSoul ? '#0044ff' : '#ff0000'
+    ctx.fillRect(this.heartX - 5, this.heartY - 5, 10, 10)
+
+    for (let i = this.blasters.length - 1; i >= 0; i--) {
+      let gb = this.blasters[i]
+      if (gb.warnTimer > 0) {
+        gb.warnTimer--
+        ctx.fillStyle = '#ff0000'
+        if (gb.isHorizontal) ctx.fillRect(0, gb.pos - 1, 164, 2)
+        else ctx.fillRect(gb.pos - 1, 0, 2, 164)
+      } else if (gb.fireTimer > 0) {
+        gb.fireTimer--
+        ctx.fillStyle = '#ffffff'
+        if (gb.isHorizontal) {
+          ctx.fillRect(0, gb.pos - 11, 164, 22)
+          if (Math.abs(this.heartY - gb.pos) < 14) this.takeDamage()
+        } else {
+          ctx.fillRect(gb.pos - 11, 0, 22, 164)
+          if (Math.abs(this.heartX - gb.pos) < 14) this.takeDamage()
+        }
+      } else {
+        this.blasters.splice(i, 1)
+      }
+    }
+
+    for (let i = this.bones.length - 1; i >= 0; i--) {
+      let b = this.bones[i]
+      b.x += b.vx
+      b.y += b.vy
+      ctx.fillStyle = b.color
+      ctx.fillRect(b.x, b.y, b.w, b.h)
+
+      if (
+        this.heartX + 5 > b.x &&
+        this.heartX - 5 < b.x + b.w &&
+        this.heartY + 5 > b.y &&
+        this.heartY - 5 < b.y + b.h
+      ) {
+        if (!b.isCyan || isMoving) {
+          this.takeDamage()
+        }
+      }
+      if (b.x < -30 || b.x > 195 || b.y > 195) this.bones.splice(i, 1)
+    }
+  },
+  drawStaticScene() {
+    const canvas = this.$element('gameCanvas')
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, 164, 164)
+
+    ctx.fillStyle = '#ff0000'
+    ctx.fillRect(77, 100, 10, 10)
+
+    if (this.slashAnim > 0) {
+      ctx.strokeStyle = '#ff0000'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.moveTo(25, 25)
+      ctx.lineTo(140, 140)
+      ctx.stroke()
+
+      ctx.fillStyle = '#ff0000'
+      ctx.font = 'bold 22px sans-serif'
+      ctx.fillText('9999999', 30, 75)
+    }
+  },
+  takeDamage() {
+    this.hp = Math.max(0, this.hp - 1)
+    if (this.hp === 0) {
+      this.state = 'gameover'
+      this.sansDialogue = '* 看来你还是不够有决心...'
+      clearInterval(this.timer)
+      clearInterval(this.secTimer)
+    }
+  }
+}
+</script>
