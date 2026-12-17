@@ -1,37 +1,43 @@
 <template>
   <div class="container">
     <text class="title">{{sansDialogue}}</text>
-    <canvas id="gameCanvas" class="canvas" width="164" height="164"></canvas>
+    <div class="arena">
+      <div class="beam" for="{{blasters}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; height: {{$item.h}}px; background-color: {{$item.color}};"></div>
+      <div class="bone" for="{{bones}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; height: {{$item.h}}px; background-color: {{$item.color}};"></div>
+      <div class="heart" style="left: {{heartX}}px; top: {{heartY}}px; background-color: {{isBlueSoul ? '#0088ff' : '#ff0000'}};"></div>
+      <div class="slash" if="{{slashAnim > 0}}"></div>
+      <text class="dmg" if="{{slashAnim > 0}}">9999999</text>
+    </div>
     <text class="hp">HP: {{hp}}/20  {{time}}s/50s</text>
-
     <div class="action-bar" if="{{state === 'spare' || state === 'sleep'}}">
-      <text class="act-btn fight" @click="onFight">⚔️ 攻击</text>
-      <text class="act-btn spare" @click="onSpare">💛 饶恕</text>
+      <text class="act-btn fight" @click="onFight">攻擊</text>
+      <text class="act-btn spare" @click="onSpare">饒恕</text>
     </div>
-
-    <text class="btn" if="{{state === 'gameover' || state === 'win'}}" @click="restart">
-      {{state === 'win' ? '你赢了 (再玩一次)' : '保持决心 (重来)'}}
-    </text>
-
-    <div class="joy-area" if="{{state === 'playing'}}">
-      <canvas id="joyCanvas" class="joy-canvas" width="120" height="120" @touchstart="onJoyTouch" @touchmove="onJoyTouch" @touchend="onJoyEnd"></canvas>
-      <text class="joy-tip">{{isBlueSoul ? '向上推摇杆跳跃' : '拖动红圈移动'}}</text>
+    <text class="btn" if="{{state === 'gameover' || state === 'win'}}" @click="restart">{{state === 'win' ? '你贏了 (重玩)' : '保持決心 (重來)'}}</text>
+    <div class="joy-box" if="{{state === 'playing'}}" @touchstart="onJoyTouch" @touchmove="onJoyTouch" @touchend="onJoyEnd">
+      <div class="joy-knob" style="left: {{stickX}}px; top: {{stickY}}px; background-color: {{isBlueSoul ? '#0088ff' : '#ff0000'}};"></div>
     </div>
+    <text class="joy-tip" if="{{state === 'playing'}}">{{isBlueSoul ? '搖桿往上推跳躍' : '拖動紅點閃躲'}}</text>
   </div>
 </template>
 
 <style>
-  .container { flex-direction: column; align-items: center; justify-content: flex-start; background-color: #000000; width: 100%; height: 100%; padding-top: 18px; }
-  .title { color: #ffffff; font-size: 14px; margin-bottom: 4px; text-align: center; height: 34px; width: 180px; }
-  .canvas { width: 164px; height: 164px; border-width: 3px; border-color: #ffffff; background-color: #000000; }
-  .hp { color: #ffff00; font-size: 14px; margin-top: 4px; }
-  .action-bar { flex-direction: row; margin-top: 16px; }
-  .act-btn { font-size: 16px; padding: 6px 10px; margin: 0 4px; border-width: 2px; }
+  .container { flex-direction: column; align-items: center; justify-content: flex-start; background-color: #000000; width: 100%; height: 100%; padding-top: 16px; }
+  .title { color: #ffffff; font-size: 13px; margin-bottom: 4px; text-align: center; height: 32px; width: 180px; }
+  .arena { width: 164px; height: 164px; border-width: 3px; border-color: #ffffff; background-color: #000000; position: relative; overflow: hidden; }
+  .heart { width: 12px; height: 12px; border-radius: 6px; border-width: 1px; border-color: #ffffff; position: absolute; }
+  .bone { position: absolute; }
+  .beam { position: absolute; }
+  .slash { width: 130px; height: 5px; background-color: #ff0000; position: absolute; left: 16px; top: 78px; transform: rotate(45deg); }
+  .dmg { color: #ff0000; font-size: 22px; position: absolute; left: 26px; top: 52px; }
+  .hp { color: #ffff00; font-size: 13px; margin-top: 4px; }
+  .action-bar { flex-direction: row; margin-top: 12px; }
+  .act-btn { font-size: 15px; padding: 6px 10px; margin: 0 4px; border-width: 2px; }
   .fight { color: #ff6600; border-color: #ff6600; }
   .spare { color: #ffff00; border-color: #ffff00; }
-  .btn { color: #ff0000; font-size: 16px; margin-top: 18px; padding: 6px 12px; border-width: 2px; border-color: #ff0000; }
-  .joy-area { flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 150px; margin-top: 6px; }
-  .joy-canvas { width: 120px; height: 120px; }
+  .btn { color: #ff0000; font-size: 15px; margin-top: 14px; padding: 6px 12px; border-width: 2px; border-color: #ff0000; }
+  .joy-box { width: 112px; height: 112px; border-radius: 56px; border-width: 3px; border-color: #888888; background-color: #141414; margin-top: 8px; position: relative; }
+  .joy-knob { width: 38px; height: 38px; border-radius: 19px; border-width: 2px; border-color: #ffffff; position: absolute; }
   .joy-tip { color: #00ffff; font-size: 12px; margin-top: 4px; }
 </style>
 
@@ -39,7 +45,7 @@
 export default {
   private: {
     hp: 20, time: 0, state: 'playing', isBlueSoul: false, sansDialogue: '* 今天真是美好的一天...',
-    heartX: 82, heartY: 82, vy: 0, stickX: 60, stickY: 60, moveVx: 0, moveVy: 0,
+    heartX: 73, heartY: 73, vy: 0, stickX: 34, stickY: 34, moveVx: 0, moveVy: 0,
     bones: [], blasters: [], timer: null, secTimer: null, tick: 0, slashAnim: 0
   },
   onReady() { this.restart() },
@@ -47,116 +53,103 @@ export default {
   onJoyTouch(e) {
     if (this.state !== 'playing' || !e.touches || !e.touches[0]) return
     let t = e.touches[0]
-    let tx = t.offsetX !== undefined ? t.offsetX : (t.clientX - 36)
-    let ty = t.offsetY !== undefined ? t.offsetY : (t.clientY - 260)
-    let dx = tx - 60, dy = ty - 60
-    let dist = Math.sqrt(dx * dx + dy * dy), maxDist = 35
+    let tx = t.offsetX !== undefined ? t.offsetX : (t.clientX - 40)
+    let ty = t.offsetY !== undefined ? t.offsetY : (t.clientY - 250)
+    let dx = tx - 53, dy = ty - 53
+    let dist = Math.sqrt(dx * dx + dy * dy), maxDist = 32
     if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist }
-    this.stickX = 60 + dx; this.stickY = 60 + dy
-    this.moveVx = (dx / maxDist) * 4.8; this.moveVy = (dy / maxDist) * 4.8
-    if (this.isBlueSoul && dy < -12 && this.heartY >= 150) { this.vy = -8.5 }
-    this.drawJoy()
+    this.stickX = Math.round(34 + dx); this.stickY = Math.round(34 + dy)
+    this.moveVx = (dx / maxDist) * 5.2; this.moveVy = (dy / maxDist) * 5.2
+    if (this.isBlueSoul && dy < -10 && this.heartY >= 142) { this.vy = -9 }
   },
-  onJoyEnd() { this.stickX = 60; this.stickY = 60; this.moveVx = 0; this.moveVy = 0; this.drawJoy() },
-  drawJoy() {
-    const jCanvas = this.$element('joyCanvas')
-    if (!jCanvas) return
-    const ctx = jCanvas.getContext('2d')
-    ctx.clearRect(0, 0, 120, 120)
-    ctx.strokeStyle = '#888888'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(60, 60, 52, 0, Math.PI * 2); ctx.stroke()
-    ctx.fillStyle = this.isBlueSoul ? '#0066ff' : '#ff0000'; ctx.beginPath(); ctx.arc(this.stickX, this.stickY, 20, 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke()
-  },
+  onJoyEnd() { this.stickX = 34; this.stickY = 34; this.moveVx = 0; this.moveVy = 0 },
   restart() {
     clearInterval(this.timer); clearInterval(this.secTimer)
     this.hp = 20; this.time = 0; this.state = 'playing'; this.isBlueSoul = false
-    this.sansDialogue = '* 今天真是美好的一天...'; this.heartX = 82; this.heartY = 82; this.vy = 0
-    this.stickX = 60; this.stickY = 60; this.moveVx = 0; this.moveVy = 0
+    this.sansDialogue = '* 今天真是美好的一天...'; this.heartX = 73; this.heartY = 73; this.vy = 0
+    this.stickX = 34; this.stickY = 34; this.moveVx = 0; this.moveVy = 0
     this.bones = []; this.blasters = []; this.tick = 0; this.slashAnim = 0
-    setTimeout(() => { this.drawJoy(); this.updateGame() }, 100)
     this.secTimer = setInterval(() => {
       if (this.state === 'playing') {
         this.time++
-        if (this.time === 25) { this.state = 'spare'; this.bones = []; this.blasters = []; this.sansDialogue = '* 算了，我们停战吧？' }
-        if (this.time >= 50) { this.state = 'sleep'; this.bones = []; this.blasters = []; this.sansDialogue = '* zzz... (他睡着了!)' }
+        if (this.time === 25) { this.state = 'spare'; this.bones = []; this.blasters = []; this.sansDialogue = '* 算了，我們停戰吧？' }
+        if (this.time >= 50) { this.state = 'sleep'; this.bones = []; this.blasters = []; this.sansDialogue = '* zzz... (他睡著了!)' }
       }
     }, 1000)
     this.timer = setInterval(() => {
-      if (this.state === 'playing') { this.tick++; this.spawnPatterns(); this.updateGame() }
-      else { this.drawStaticScene() }
-    }, 45)
+      if (this.state === 'playing') { this.tick++; this.stepGame() }
+    }, 60)
   },
   onSpare() {
     if (this.state === 'spare') {
-      this.sansDialogue = '* 真的被骗了啊... 死吧!'; this.hp = 1; this.state = 'playing'
-      setTimeout(() => this.drawJoy(), 50)
-      for (let x = 8; x < 156; x += 16) { this.bones.push({ x: x, y: 0, vx: 0, vy: 5, w: 9, h: 164, color: '#ffffff' }) }
-    } else if (this.state === 'sleep') { this.sansDialogue = '* zzz... (他还在睡)' }
+      this.sansDialogue = '* 真的被騙了啊...'; this.hp = 1; this.state = 'playing'
+      let arr = []
+      for (let x = 6; x < 150; x += 20) { arr.push({ x: x, y: 0, vx: 0, vy: 5, w: 9, h: 150, color: '#ffffff', isCyan: false }) }
+      this.bones = arr
+    } else if (this.state === 'sleep') { this.sansDialogue = '* zzz... (他還在睡)' }
   },
   onFight() {
-    if (this.state === 'spare') { this.sansDialogue = '* MISS! (他轻松躲开了)'; this.state = 'playing'; setTimeout(() => this.drawJoy(), 50) }
+    if (this.state === 'spare') { this.sansDialogue = '* MISS! (他閃開了)'; this.state = 'playing' }
     else if (this.state === 'sleep') {
-      this.slashAnim = 1; this.sansDialogue = '* 9999999! (击中了!)'
+      this.slashAnim = 1; this.sansDialogue = '* 9999999! (擊中了!)'
       setTimeout(() => { this.sansDialogue = '* ...我去趟烤比店。'; this.state = 'win'; clearInterval(this.timer); clearInterval(this.secTimer) }, 1500)
     }
   },
-  spawnPatterns() {
-    if (this.tick % 180 === 0) { this.isBlueSoul = !this.isBlueSoul; this.sansDialogue = this.isBlueSoul ? '* 感受重力的压迫吧!' : '* 别以为这就结束了!'; this.vy = 0; this.drawJoy() }
-    if (this.isBlueSoul && this.tick % 30 === 0) {
-      let gapY = 55 + Math.random() * 55
-      this.bones.push({ x: 170, y: 0, vx: -3.2, vy: 0, w: 9, h: gapY - 20, color: '#ffffff' })
-      this.bones.push({ x: 170, y: gapY + 20, vx: -3.2, vy: 0, w: 9, h: 164 - (gapY + 20), color: '#ffffff' })
+  stepGame() {
+    if (this.tick % 140 === 0) {
+      this.isBlueSoul = !this.isBlueSoul
+      this.sansDialogue = this.isBlueSoul ? '* 感受重力的壓迫吧!' : '* 別以為這就結束了!'
+      this.vy = 0
     }
-    if (!this.isBlueSoul && this.tick % 20 === 0) {
+    let nextBones = this.bones.slice()
+    if (this.isBlueSoul && this.tick % 26 === 0) {
+      let gapY = 52 + Math.floor(Math.random() * 52)
+      nextBones.push({ x: 156, y: 0, vx: -4.2, vy: 0, w: 10, h: gapY - 22, color: '#ffffff', isCyan: false })
+      nextBones.push({ x: 156, y: gapY + 22, vx: -4.2, vy: 0, w: 10, h: 158 - (gapY + 22), color: '#ffffff', isCyan: false })
+    }
+    if (!this.isBlueSoul && this.tick % 16 === 0) {
       let isCyan = Math.random() > 0.7, fromLeft = Math.random() > 0.5
-      this.bones.push({ x: fromLeft ? -10 : 174, y: Math.random() * 130, vx: fromLeft ? 3.8 : -3.8, vy: 0, w: 8, h: 32, color: isCyan ? '#00ffff' : '#ffffff', isCyan: isCyan })
+      nextBones.push({ x: fromLeft ? -8 : 156, y: Math.floor(Math.random() * 124), vx: fromLeft ? 4.8 : -4.8, vy: 0, w: 9, h: 32, color: isCyan ? '#00ffff' : '#ffffff', isCyan: isCyan })
     }
-    if (this.tick % 48 === 0) {
-      let isHorizontal = Math.random() > 0.5, pos = 22 + Math.random() * 120
-      this.blasters.push({ isHorizontal: isHorizontal, pos: pos, warnTimer: 18, fireTimer: 10 })
+    let nextBlasters = this.blasters.slice()
+    if (this.tick % 38 === 0) {
+      let isH = Math.random() > 0.5, pos = 22 + Math.floor(Math.random() * 112)
+      nextBlasters.push({ isH: isH, pos: pos, warn: 14, fire: 8, x: isH ? 0 : pos, y: isH ? pos : 0, w: isH ? 158 : 3, h: isH ? 3 : 158, color: '#ff0000' })
     }
-  },
-  updateGame() {
-    const canvas = this.$element('gameCanvas')
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    ctx.clearRect(0, 0, 164, 164)
-    this.heartX = Math.max(8, Math.min(156, this.heartX + this.moveVx))
-    if (this.isBlueSoul) { this.vy += 0.65; this.heartY += this.vy; if (this.heartY >= 154) { this.heartY = 154; this.vy = 0 } if (this.heartY < 8) this.heartY = 8 }
-    else { this.heartY = Math.max(8, Math.min(156, this.heartY + this.moveVy)) }
+    this.heartX = Math.round(Math.max(4, Math.min(142, this.heartX + this.moveVx)))
+    if (this.isBlueSoul) {
+      this.vy += 0.9; this.heartY = Math.round(this.heartY + this.vy)
+      if (this.heartY >= 144) { this.heartY = 144; this.vy = 0 }
+      if (this.heartY < 4) this.heartY = 4
+    } else {
+      this.heartY = Math.round(Math.max(4, Math.min(142, this.heartY + this.moveVy)))
+    }
     let isMoving = Math.abs(this.moveVx) > 0.3 || Math.abs(this.moveVy) > 0.3 || Math.abs(this.vy) > 0.3
-    ctx.fillStyle = this.isBlueSoul ? '#0066ff' : '#ff0000'
-    ctx.fillRect(this.heartX - 5, this.heartY - 5, 10, 10)
-    for (let i = this.blasters.length - 1; i >= 0; i--) {
-      let gb = this.blasters[i]
-      if (gb.warnTimer > 0) { gb.warnTimer--; ctx.fillStyle = '#ff0000'; if (gb.isHorizontal) ctx.fillRect(0, gb.pos - 1, 164, 2); else ctx.fillRect(gb.pos - 1, 0, 2, 164) }
-      else if (gb.fireTimer > 0) {
-        gb.fireTimer--; ctx.fillStyle = '#ffffff'
-        if (gb.isHorizontal) { ctx.fillRect(0, gb.pos - 11, 164, 22); if (Math.abs(this.heartY - gb.pos) < 14) this.takeDamage() }
-        else { ctx.fillRect(gb.pos - 11, 0, 22, 164); if (Math.abs(this.heartX - gb.pos) < 14) this.takeDamage() }
-      } else { this.blasters.splice(i, 1) }
-    }
-    for (let i = this.bones.length - 1; i >= 0; i--) {
-      let b = this.bones[i]; b.x += b.vx; b.y += b.vy; ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h)
-      if (this.heartX + 5 > b.x && this.heartX - 5 < b.x + b.w && this.heartY + 5 > b.y && this.heartY - 5 < b.y + b.h) {
-        if (!b.isCyan || isMoving) { this.takeDamage() }
+    let keptBlasters = []
+    for (let i = 0; i < nextBlasters.length; i++) {
+      let g = nextBlasters[i]
+      if (g.warn > 0) { g.warn--; keptBlasters.push(g) }
+      else if (g.fire > 0) {
+        g.fire--; g.color = '#ffffff'; g.x = g.isH ? 0 : g.pos - 9; g.y = g.isH ? g.pos - 9 : 0; g.w = g.isH ? 158 : 20; g.h = g.isH ? 20 : 158
+        if ((g.isH && Math.abs(this.heartY + 6 - g.pos) < 14) || (!g.isH && Math.abs(this.heartX + 6 - g.pos) < 14)) this.takeDamage()
+        keptBlasters.push(g)
       }
-      if (b.x < -30 || b.x > 195 || b.y > 195) this.bones.splice(i, 1)
     }
-  },
-  drawStaticScene() {
-    const canvas = this.$element('gameCanvas')
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    ctx.clearRect(0, 0, 164, 164); ctx.fillStyle = '#ff0000'; ctx.fillRect(77, 100, 10, 10)
-    if (this.slashAnim > 0) {
-      ctx.strokeStyle = '#ff0000'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(25, 25); ctx.lineTo(140, 140); ctx.stroke()
-      ctx.fillStyle = '#ff0000'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('9999999', 30, 75)
+    this.blasters = keptBlasters
+    let keptBones = []
+    for (let i = 0; i < nextBones.length; i++) {
+      let b = nextBones[i]
+      b.x = Math.round(b.x + b.vx); b.y = Math.round(b.y + b.vy)
+      if (this.heartX + 11 > b.x && this.heartX + 1 < b.x + b.w && this.heartY + 11 > b.y && this.heartY + 1 < b.y + b.h) {
+        if (!b.isCyan || isMoving) this.takeDamage()
+      }
+      if (b.x > -24 && b.x < 176 && b.y < 176) keptBones.push(b)
     }
+    this.bones = keptBones
   },
   takeDamage() {
     this.hp = Math.max(0, this.hp - 1)
-    if (this.hp === 0) { this.state = 'gameover'; this.sansDialogue = '* 看来你还是不够有决心...'; clearInterval(this.timer); clearInterval(this.secTimer) }
+    if (this.hp === 0) { this.state = 'gameover'; this.sansDialogue = '* 看來你還是不夠有決心...'; clearInterval(this.timer); clearInterval(this.secTimer) }
   }
 }
 </script>
